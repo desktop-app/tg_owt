@@ -88,6 +88,7 @@ generate_field_trials(tg_owt)
 target_compile_definitions(tg_owt
 PRIVATE
     WEBRTC_WITHOUT_RUST
+    HAVE_LIBYUV_JPEG
 )
 
 if (TG_OWT_USE_PIPEWIRE)
