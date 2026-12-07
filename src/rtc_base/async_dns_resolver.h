@@ -64,6 +64,8 @@ class RTC_EXPORT AsyncDnsResolver : public AsyncDnsResolverInterface {
   const AsyncDnsResolverResult& result() const override;
 
  private:
+  void StartBackgroundLookup(const SocketAddress& addr, int family);
+
   class StateImpl;
   using State = FinalRefCountedObject<StateImpl>;
   scoped_refptr<State> state_;  // To check for the target task queue going away

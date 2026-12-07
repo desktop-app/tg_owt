@@ -41,6 +41,12 @@
 namespace webrtc {
 namespace {
 #if defined(WEBRTC_WIN)
+auto CancelLookupFunction() {
+  static const auto cancel = reinterpret_cast<decltype(&GetAddrInfoExCancel)>(
+      GetProcAddress(GetModuleHandleW(L"ws2_32.dll"), "GetAddrInfoExCancel"));
+  return cancel;
+}
+
 // Special support for the Windows specific addrinfo type.
 bool IPFromAddrInfo(PADDRINFOEXW info, IPAddress* out) {
   if (!info || !info->ai_addr ||
@@ -74,7 +80,22 @@ std::vector<IPAddress> AddressesFromAddrInfo(AddrInfo* addr, int family) {
   return addresses;
 }
 
-#if !defined(WEBRTC_WIN)
+#if defined(WEBRTC_WIN)
+int ResolveHostname(absl::string_view hostname,
+                    int family,
+                    std::vector<IPAddress>& addresses) {
+  ADDRINFOEXW hints = {.ai_flags = AI_ADDRCONFIG, .ai_family = family};
+  PADDRINFOEXW result = nullptr;
+  const int error = GetAddrInfoExW(ToUtf16(hostname).c_str(), nullptr, NS_ALL,
+                                   nullptr, &hints, &result, nullptr, nullptr,
+                                   nullptr, nullptr);
+  if (error == 0) {
+    addresses = AddressesFromAddrInfo(result, family);
+    FreeAddrInfoExW(result);
+  }
+  return error;
+}
+#else
 int ResolveHostname(absl::string_view hostname,
                     int family,
                     std::vector<IPAddress>& addresses) {
@@ -106,7 +127,7 @@ int ResolveHostname(absl::string_view hostname,
   freeaddrinfo(result);
   return 0;
 }
-#endif  // !defined(WEBRTC_WIN)
+#endif  // defined(WEBRTC_WIN)
 
 // Special task posting for Mac/iOS
 #if defined(WEBRTC_MAC) || defined(WEBRTC_IOS)
@@ -157,8 +178,9 @@ AsyncDnsResolver::AsyncDnsResolver() = default;
 AsyncDnsResolver::~AsyncDnsResolver() {
   if (state_) {
 #if defined(WEBRTC_WIN)
-    RTC_DCHECK(cancel_);
-    GetAddrInfoExCancel(&cancel_);
+    if (cancel_) {
+      CancelLookupFunction()(&cancel_);
+    }
 #endif
     state_->Cancel();
   }
@@ -192,6 +214,11 @@ void AsyncDnsResolver::Start(const SocketAddress& addr,
   callback_ = std::move(callback);
 
 #if defined(WEBRTC_WIN)
+  if (!CancelLookupFunction()) {
+    // Windows 7 supports only synchronous GetAddrInfoExW.
+    StartBackgroundLookup(addr, family);
+    return;
+  }
   RTC_DCHECK(!ol_.hEvent);
   RTC_DCHECK(!addr_info_);
   RTC_DCHECK(!cancel_);
@@ -239,6 +266,12 @@ void AsyncDnsResolver::Start(const SocketAddress& addr,
     }));
   }
 #else
+  StartBackgroundLookup(addr, family);
+#endif
+}
+
+void AsyncDnsResolver::StartBackgroundLookup(const SocketAddress& addr,
+                                            int family) {
   absl::AnyInvocable<void() &&> thread_function =
       [this, addr, family, flag = safety_.flag(), state = state_]() {
         std::vector<IPAddress> addresses;
@@ -259,7 +292,6 @@ void AsyncDnsResolver::Start(const SocketAddress& addr,
 #else
   PlatformThread::SpawnDetached(std::move(thread_function), "AsyncResolver");
 #endif
-#endif  // defined(WEBRTC_WIN)
 }
 
 const AsyncDnsResolverResult& AsyncDnsResolver::result() const {
