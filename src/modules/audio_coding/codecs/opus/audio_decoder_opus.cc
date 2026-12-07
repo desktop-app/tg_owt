@@ -45,17 +45,18 @@ AudioDecoderOpusImpl::AudioDecoderOpusImpl(
   WebRtcOpus_DecoderInit(dec_state_);
   // TGCALLS PATCH: Opus DRED. RTP timestamps and DRED's 10 ms pieces are
   // 48 kHz here, so DRED stays off at other rates; and off without usable
-  // weights (libopus is built without them).
+  // weights, built into libopus or a blob.
   if (field_trials.IsEnabled("WebRTC-Audio-OpusDred") &&
       sample_rate_hz_ == 48000) {
-    dred_enabled_ =
-        dnn_weights_ &&
-        WebRtcOpus_DecoderEnableDred(dec_state_, dnn_weights_->data(),
-                                     dnn_weights_->size()) == 0;
+    const int16_t result = WebRtcOpus_DecoderEnableDred(
+        dec_state_, dnn_weights_ ? dnn_weights_->data() : nullptr,
+        dnn_weights_ ? dnn_weights_->size() : 0);
+    dred_enabled_ = (result == 0);
     if (!dred_enabled_) {
       RTC_LOG(LS_WARNING) << "Opus DRED receive is on but "
-                          << (dnn_weights_ ? "the weights are not usable"
-                                           : "there are no weights")
+                          << (result == -2   ? "libopus has no DRED"
+                              : dnn_weights_ ? "the weights are not usable"
+                                             : "there are no weights")
                           << ": no DRED";
     }
   }

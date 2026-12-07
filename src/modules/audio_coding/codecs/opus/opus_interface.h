@@ -410,10 +410,11 @@ int16_t WebRtcOpus_DecoderFree(OpusDecInst* inst);
 /****************************************************************************
  * TGCALLS PATCH: Opus DRED.
  *
- * libopus is built without its neural weights (USE_WEIGHTS_FILE): DRED and
+ * libopus built without its neural weights (USE_WEIGHTS_FILE): DRED and
  * the neural concealment take them from a blob (the one libopus's
  * dnn/write_lpcnet_weights.c writes), which the caller keeps alive for the
  * encoder's or decoder's lifetime (libopus reads the models in place).
+ * libopus with the weights built in uses its own, the blob may be null.
  *
  * WebRtcOpus_DnnWeightsAreWellFormed(...): whether `weights` is such a blob,
  * 4-byte aligned, every record whole. libopus parses a blob without checking
@@ -421,13 +422,15 @@ int16_t WebRtcOpus_DecoderFree(OpusDecInst* inst);
  * here first. Returns 1 or 0.
  *
  * WebRtcOpus_EncoderLoadDnnWeights(...): gives a single-stream encoder the
- * weights, for DRED. Returns 0 on success, -1 when the blob is not well formed
- * or libopus did not load it (the encoder then sends no DRED).
+ * weights, for DRED. Returns 0 on success or when libopus has them built in,
+ * -1 when libopus needs a blob and it is missing, not well formed or not
+ * loaded (the encoder then sends no DRED).
  *
  * WebRtcOpus_DecoderEnableDred(...): gives the decoder the weights (its neural
  * concealment), creates a DRED decoder with them and sets decoder complexity
  * 5 (libopus's neural concealment and DRED decoding need it). Single-stream
- * decoders only. Returns 0 on success, -1 on error (nothing changed).
+ * decoders only. Returns 0 on success, -2 when libopus has no DRED, -1 on
+ * other errors (nothing changed).
  *
  * WebRtcOpus_DredParse(...): parses the DRED of `encoded` into `dred`
  * (processed at once, not deferred), looking back at most `max_samples`.

@@ -787,8 +787,16 @@ int WebRtcOpus_DnnWeightsAreWellFormed(const uint8_t* weights,
 int16_t WebRtcOpus_EncoderLoadDnnWeights(OpusEncInst* inst,
                                          const uint8_t* weights,
                                          size_t weights_size) {
-  if (!inst || !inst->encoder ||
-      !WebRtcOpus_DnnWeightsAreWellFormed(weights, weights_size)) {
+  if (!inst || !inst->encoder) {
+    return -1;
+  }
+  // Without USE_WEIGHTS_FILE libopus knows no blob: its weights are built in.
+  const unsigned char* no_blob = nullptr;
+  if (opus_encoder_ctl(inst->encoder, OPUS_SET_DNN_BLOB(no_blob, 0)) ==
+      OPUS_UNIMPLEMENTED) {
+    return 0;
+  }
+  if (!WebRtcOpus_DnnWeightsAreWellFormed(weights, weights_size)) {
     return -1;
   }
   return opus_encoder_ctl(inst->encoder,
@@ -802,23 +810,36 @@ int16_t WebRtcOpus_EncoderLoadDnnWeights(OpusEncInst* inst,
 int16_t WebRtcOpus_DecoderEnableDred(OpusDecInst* inst,
                                      const uint8_t* weights,
                                      size_t weights_size) {
-  if (!inst || !inst->decoder ||
-      !WebRtcOpus_DnnWeightsAreWellFormed(weights, weights_size)) {
+  if (!inst || !inst->decoder) {
     return -1;
   }
+  // Without DRED libopus has a stub DRED decoder, but no OpusDRED.
+  int error = OPUS_OK;
+  OpusDRED* dred = opus_dred_alloc(&error);
+  if (!dred) {
+    return (error == OPUS_UNIMPLEMENTED) ? -2 : -1;
+  }
+  opus_dred_free(dred);
+  // Without USE_WEIGHTS_FILE libopus knows no blob: its weights are built in.
+  const unsigned char* no_blob = nullptr;
+  const bool built_in =
+      (opus_decoder_ctl(inst->decoder, OPUS_SET_DNN_BLOB(no_blob, 0)) ==
+       OPUS_UNIMPLEMENTED);
   const opus_int32 size = static_cast<opus_int32>(weights_size);
-  if (opus_decoder_ctl(inst->decoder, OPUS_SET_DNN_BLOB(weights, size)) !=
-      OPUS_OK) {
+  if (!built_in &&
+      (!WebRtcOpus_DnnWeightsAreWellFormed(weights, weights_size) ||
+       opus_decoder_ctl(inst->decoder, OPUS_SET_DNN_BLOB(weights, size)) !=
+           OPUS_OK)) {
     return -1;
   }
   if (!inst->dred_decoder) {
-    int error = OPUS_OK;
     OpusDREDDecoder* dred_decoder = opus_dred_decoder_create(&error);
     if (error != OPUS_OK || !dred_decoder) {
       return -1;
     }
-    if (opus_dred_decoder_ctl(dred_decoder, OPUS_SET_DNN_BLOB(weights, size)) !=
-        OPUS_OK) {
+    if (!built_in &&
+        opus_dred_decoder_ctl(dred_decoder, OPUS_SET_DNN_BLOB(weights, size)) !=
+            OPUS_OK) {
       opus_dred_decoder_destroy(dred_decoder);
       return -1;
     }
