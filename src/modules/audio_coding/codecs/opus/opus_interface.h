@@ -423,8 +423,8 @@ int16_t WebRtcOpus_DecoderFree(OpusDecInst* inst);
  *
  * WebRtcOpus_EncoderLoadDnnWeights(...): gives a single-stream encoder the
  * weights, for DRED. Returns 0 on success or when libopus has them built in,
- * -1 when libopus needs a blob and it is missing, not well formed or not
- * loaded (the encoder then sends no DRED).
+ * -2 when libopus has no DRED, -1 when libopus needs a blob and it is missing,
+ * not well formed or not loaded (the encoder then sends no DRED).
  *
  * WebRtcOpus_DecoderEnableDred(...): gives the decoder the weights (its neural
  * concealment), creates a DRED decoder with them and sets decoder complexity

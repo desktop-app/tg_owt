@@ -784,11 +784,25 @@ int WebRtcOpus_DnnWeightsAreWellFormed(const uint8_t* weights,
   return 1;
 }
 
+// Without DRED libopus has a stub DRED decoder, but no OpusDRED.
+static int16_t CheckLibopusDred() {
+  int error = OPUS_OK;
+  OpusDRED* dred = opus_dred_alloc(&error);
+  if (!dred) {
+    return (error == OPUS_UNIMPLEMENTED) ? -2 : -1;
+  }
+  opus_dred_free(dred);
+  return 0;
+}
+
 int16_t WebRtcOpus_EncoderLoadDnnWeights(OpusEncInst* inst,
                                          const uint8_t* weights,
                                          size_t weights_size) {
   if (!inst || !inst->encoder) {
     return -1;
+  }
+  if (const int16_t dred = CheckLibopusDred(); dred != 0) {
+    return dred;
   }
   // Without USE_WEIGHTS_FILE libopus knows no blob: its weights are built in.
   const unsigned char* no_blob = nullptr;
@@ -813,13 +827,9 @@ int16_t WebRtcOpus_DecoderEnableDred(OpusDecInst* inst,
   if (!inst || !inst->decoder) {
     return -1;
   }
-  // Without DRED libopus has a stub DRED decoder, but no OpusDRED.
-  int error = OPUS_OK;
-  OpusDRED* dred = opus_dred_alloc(&error);
-  if (!dred) {
-    return (error == OPUS_UNIMPLEMENTED) ? -2 : -1;
+  if (const int16_t dred = CheckLibopusDred(); dred != 0) {
+    return dred;
   }
-  opus_dred_free(dred);
   // Without USE_WEIGHTS_FILE libopus knows no blob: its weights are built in.
   const unsigned char* no_blob = nullptr;
   const bool built_in =
@@ -833,6 +843,7 @@ int16_t WebRtcOpus_DecoderEnableDred(OpusDecInst* inst,
     return -1;
   }
   if (!inst->dred_decoder) {
+    int error = OPUS_OK;
     OpusDREDDecoder* dred_decoder = opus_dred_decoder_create(&error);
     if (error != OPUS_OK || !dred_decoder) {
       return -1;

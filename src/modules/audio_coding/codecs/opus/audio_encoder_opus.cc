@@ -681,21 +681,26 @@ bool AudioEncoderOpusImpl::RecreateEncoderInstance() {
   }
   RTC_CHECK_EQ(WebRtcOpus_SetPacketLossRate(inst_, PacketLossPercentForOpus()),
                0);
-  // TGCALLS PATCH: Opus DRED. DRED with the weights built into libopus or a
-  // blob it loads, else none (and no bitrate set aside).
+  // TGCALLS PATCH: Opus DRED. DRED when libopus has it, with the weights built
+  // in or a blob it loads, else none (a new encoder has none, and no bitrate
+  // set aside).
   int dred_duration_10ms = config_.dred_duration_10ms;
-  if (dred_duration_10ms > 0 &&
-      WebRtcOpus_EncoderLoadDnnWeights(
-          inst_, config_.dnn_weights ? config_.dnn_weights->data() : nullptr,
-          config_.dnn_weights ? config_.dnn_weights->size() : 0) != 0) {
-    RTC_LOG(LS_WARNING) << "Opus encoder: DRED requested but "
-                        << (config_.dnn_weights ? "the weights are not usable"
-                                                : "there are no weights")
-                        << ": no DRED";
-    dred_duration_10ms = 0;
-  }
-  RTC_CHECK_EQ(WebRtcOpus_SetDredDuration(inst_, dred_duration_10ms), 0);
   if (dred_duration_10ms > 0) {
+    const int16_t result = WebRtcOpus_EncoderLoadDnnWeights(
+        inst_, config_.dnn_weights ? config_.dnn_weights->data() : nullptr,
+        config_.dnn_weights ? config_.dnn_weights->size() : 0);
+    if (result != 0) {
+      RTC_LOG(LS_WARNING)
+          << "Opus encoder: DRED requested but "
+          << (result == -2            ? "libopus has no DRED"
+              : config_.dnn_weights ? "the weights are not usable"
+                                    : "there are no weights")
+          << ": no DRED";
+      dred_duration_10ms = 0;
+    }
+  }
+  if (dred_duration_10ms > 0) {
+    RTC_CHECK_EQ(WebRtcOpus_SetDredDuration(inst_, dred_duration_10ms), 0);
     RTC_LOG(LS_INFO) << "Opus encoder with DRED: "
                      << config_.dred_duration_10ms * 10 << " ms, loss figure "
                      << PacketLossPercentForOpus() << "%"
