@@ -156,6 +156,7 @@ endif()
 
 link_openssl(tg_owt)
 link_ffmpeg(tg_owt)
+link_dav1d(tg_owt)
 link_opus(tg_owt)
 link_libabsl(tg_owt)
 link_libopenh264(tg_owt)
@@ -1562,6 +1563,8 @@ PRIVATE
     modules/video_coding/frame_dependencies_calculator.h
     modules/video_coding/codecs/av1/av1_svc_config.cc
     modules/video_coding/codecs/av1/av1_svc_config.h
+    modules/video_coding/codecs/av1/dav1d_decoder.cc
+    modules/video_coding/codecs/av1/dav1d_decoder.h
     modules/video_coding/codecs/h264/h264.cc
     modules/video_coding/codecs/h264/h264_color_space.cc
     modules/video_coding/codecs/h264/h264_decoder_impl.cc

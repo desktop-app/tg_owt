@@ -57,6 +57,26 @@ function(link_ffmpeg target_name)
     endif()
 endfunction()
 
+# dav1d
+set(TG_OWT_DAV1D_INCLUDE_PATH "" CACHE STRING "Include path for dav1d.")
+function(link_dav1d target_name)
+    if (TG_OWT_PACKAGED_BUILD)
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(DAV1D REQUIRED dav1d)
+        target_include_directories(${target_name} SYSTEM PRIVATE ${DAV1D_INCLUDE_DIRS})
+        target_link_libraries(${target_name} PRIVATE ${DAV1D_LINK_LIBRARIES})
+    else()
+        if (TG_OWT_DAV1D_INCLUDE_PATH STREQUAL "")
+            message(FATAL_ERROR "You should specify 'TG_OWT_DAV1D_INCLUDE_PATH'.")
+        endif()
+
+        target_include_directories(${target_name} SYSTEM
+        PRIVATE
+            ${TG_OWT_DAV1D_INCLUDE_PATH}
+        )
+    endif()
+endfunction()
+
 # libjpeg
 set(TG_OWT_LIBJPEG_INCLUDE_PATH "" CACHE STRING "Include path for libjpeg.")
 function(link_libjpeg target_name)
