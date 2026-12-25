@@ -167,8 +167,25 @@ std::optional<ScreenIdentity> GetScreenIdentity(
   identity.device_name = device.DeviceName;
   identity.device_key = device.DeviceKey;
   identity.monitor_ids = GetMonitorIds(identity.device_name);
-  identity.screen_count = GetSystemMetrics(SM_CMONITORS);
   return identity;
+}
+
+bool ScreenIdentity::Shows(const ScreenIdentity& selected) const {
+  if (device_name != selected.device_name ||
+      device_key != selected.device_key) {
+    return false;
+  }
+  return selected.monitor_ids.empty()
+             ? monitor_ids.empty()
+             : std::includes(monitor_ids.begin(), monitor_ids.end(),
+                             selected.monitor_ids.begin(),
+                             selected.monitor_ids.end());
+}
+
+bool ShowsSelectedScreen(const DesktopCapturer::SourceId screen,
+                         const ScreenIdentity& selected) {
+  const std::optional<ScreenIdentity> current = GetScreenIdentity(screen);
+  return current.has_value() && current->Shows(selected);
 }
 
 bool IsScreenValid(const DesktopCapturer::SourceId screen,

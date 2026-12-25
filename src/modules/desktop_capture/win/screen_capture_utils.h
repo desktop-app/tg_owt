@@ -63,7 +63,7 @@ DesktopVector GetDpiForMonitor(HMONITOR monitor);
 // Identifies a screen that was selected for capture, so that a capturer can
 // tell whether it would still capture what was selected. A capturer gets the
 // identity when the screen is selected, and ends the capture as soon as
-// GetScreenIdentity() returns something else for the screen.
+// ShowsSelectedScreen() returns false for it.
 struct ScreenIdentity {
   // DISPLAY_DEVICE.DeviceName and DISPLAY_DEVICE.DeviceKey of the output of
   // the display adapter that shows the screen, e.g. "\\.\DISPLAY1". They do
@@ -76,10 +76,10 @@ struct ScreenIdentity {
   // one monitor, and none when the output reports no monitor, as it may in a
   // remote session.
   std::vector<std::wstring> monitor_ids;
-  // Number of display monitors on the desktop. Windows can move the windows of
-  // a display that is removed to the remaining ones, so a screen is not
-  // considered the same when a display has been added or removed.
-  int screen_count = 0;
+
+  // Whether a screen with this identity still shows the `selected` one. The
+  // output may be duplicated on more monitors than it was.
+  bool Shows(const ScreenIdentity& selected) const;
 
   bool operator==(const ScreenIdentity&) const = default;
 };
@@ -89,6 +89,10 @@ struct ScreenIdentity {
 // monitors, which is relatively slow.
 std::optional<ScreenIdentity> GetScreenIdentity(
     DesktopCapturer::SourceId screen);
+
+// Returns whether `screen` still shows what it did when it was `selected`.
+bool ShowsSelectedScreen(DesktopCapturer::SourceId screen,
+                         const ScreenIdentity& selected);
 
 // Returns true if `screen` is a valid screen. The screen device key is
 // returned through `device_key` if the screen is valid. The device key can be

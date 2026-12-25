@@ -105,29 +105,35 @@ TEST(ScreenCaptureUtilsTest, NoIdentityWithoutAScreen) {
   EXPECT_FALSE(GetScreenIdentity(1000000).has_value());
 }
 
-TEST(ScreenCaptureUtilsTest, IdentityDiffersWithMonitorsAndScreenCount) {
+TEST(ScreenCaptureUtilsTest, ShowsSelectedMonitors) {
   ScreenIdentity identity;
   identity.device_name = L"\\\\.\\DISPLAY1";
   identity.monitor_ids = {L"monitor A"};
-  identity.screen_count = 2;
 
   ScreenIdentity same = identity;
-  EXPECT_TRUE(same == identity);
+  EXPECT_TRUE(same.Shows(identity));
 
   // The output shows another monitor.
   ScreenIdentity other_monitor = identity;
   other_monitor.monitor_ids = {L"monitor B"};
-  EXPECT_FALSE(other_monitor == identity);
+  EXPECT_FALSE(other_monitor.Shows(identity));
 
   // The output shows no monitor.
   ScreenIdentity no_monitor = identity;
   no_monitor.monitor_ids.clear();
-  EXPECT_FALSE(no_monitor == identity);
+  EXPECT_FALSE(no_monitor.Shows(identity));
+  EXPECT_FALSE(identity.Shows(no_monitor));
 
-  // A display was added or removed.
-  ScreenIdentity other_count = identity;
-  other_count.screen_count = 1;
-  EXPECT_FALSE(other_count == identity);
+  // The output is duplicated on one more monitor.
+  ScreenIdentity duplicated = identity;
+  duplicated.monitor_ids = {L"monitor A", L"monitor B"};
+  EXPECT_TRUE(duplicated.Shows(identity));
+  EXPECT_FALSE(identity.Shows(duplicated));
+
+  // Another output shows the monitor.
+  ScreenIdentity other_output = identity;
+  other_output.device_name = L"\\\\.\\DISPLAY2";
+  EXPECT_FALSE(other_output.Shows(identity));
 }
 
 }  // namespace webrtc

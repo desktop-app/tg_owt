@@ -172,13 +172,13 @@ void ScreenCapturerWinDirectx::CaptureFrame() {
   using DuplicateResult = DxgiDuplicatorController::Result;
   // End the capture if stop_on_display_change() is enabled and the selected
   // screen is not what it was when it was selected: its output shows another
-  // monitor or none, a display was added or removed (see ScreenIdentity), or
-  // the DXGI output at current_screen_id_ no longer has the same device name
-  // (e.g. after a primary display change or controller reinitialization).
+  // monitor or none (see ScreenIdentity), or the DXGI output at
+  // current_screen_id_ no longer has the same device name (e.g. after a primary
+  // display change or controller reinitialization).
   // Checked after duplication so a change during reinitialization cannot
   // deliver a frame from another monitor.
   if (options_.stop_on_display_change() && current_identity_.has_value()) {
-    if (GetScreenIdentity(current_gdi_screen_id_) != current_identity_) {
+    if (!ShowsSelectedScreen(current_gdi_screen_id_, *current_identity_)) {
       RTC_LOG(LS_WARNING) << "The selected screen has changed.";
       callback_->OnCaptureResult(Result::ERROR_PERMANENT, nullptr);
       return;

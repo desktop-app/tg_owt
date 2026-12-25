@@ -85,16 +85,6 @@ void ScreenCapturerWinGdi::CaptureFrame() {
   TRACE_EVENT0("webrtc", "ScreenCapturerWinGdi::CaptureFrame");
   Timestamp capture_start_time = clock_.CurrentTime();
 
-  // End the capture if the selected screen is not what it was when it was
-  // selected: its output shows another monitor or none, or a display was added
-  // or removed, see ScreenIdentity.
-  if (stop_on_display_change_ && current_identity_.has_value() &&
-      GetScreenIdentity(current_screen_id_) != current_identity_) {
-    RTC_LOG(LS_WARNING) << "The selected screen has changed.";
-    callback_->OnCaptureResult(Result::ERROR_PERMANENT, nullptr);
-    return;
-  }
-
   queue_.MoveToNextFrame();
   if (queue_.current_frame() && queue_.current_frame()->IsShared()) {
     RTC_DLOG(LS_WARNING) << "Overwriting frame that is still shared.";
@@ -103,7 +93,20 @@ void ScreenCapturerWinGdi::CaptureFrame() {
   // Make sure the GDI capture resources are up-to-date.
   PrepareCaptureResources();
 
-  if (!CaptureImage()) {
+  const bool captured = CaptureImage();
+
+  // End the capture if the selected screen is not what it was when it was
+  // selected: its output shows another monitor or none, see ScreenIdentity.
+  // Checked after the capture, so that a change during it cannot deliver a
+  // frame from another monitor.
+  if (stop_on_display_change_ && current_identity_.has_value() &&
+      !ShowsSelectedScreen(current_screen_id_, *current_identity_)) {
+    RTC_LOG(LS_WARNING) << "The selected screen has changed.";
+    callback_->OnCaptureResult(Result::ERROR_PERMANENT, nullptr);
+    return;
+  }
+
+  if (!captured) {
     RTC_LOG(LS_WARNING) << "Failed to capture screen by GDI.";
     callback_->OnCaptureResult(Result::ERROR_TEMPORARY, nullptr);
     return;
@@ -263,10 +266,9 @@ bool ScreenCapturerWinGdi::CaptureImage() {
   // could be destroyed independently of the bitmap if needed.
   SelectObject(memory_dc_, previous_object);
 
-  // The display configuration can change after the screen was checked in
-  // CaptureFrame(), and the copied rect then shows something else. Drop the
-  // frame if the rect of the desktop changed in the meantime. The check in
-  // CaptureFrame() ends the capture with the next frame if the screen changed.
+  // The display layout can change during the capture, and the copied rect then
+  // shows something else, even if the selected screen is still there. Drop the
+  // frame if the rect of the desktop changed in the meantime.
   if (stop_on_display_change_ && result &&
       !GetFullscreenRect().equals(desktop_rect)) {
     RTC_LOG(LS_INFO) << "The desktop changed during the capture.";

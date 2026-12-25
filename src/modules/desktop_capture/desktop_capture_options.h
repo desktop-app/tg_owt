@@ -169,10 +169,11 @@ class RTC_EXPORT DesktopCaptureOptions {
   }
 
   // When true, a single-screen capturer ends the capture with
-  // Result::ERROR_PERMANENT if the display configuration changes after
-  // SelectSource() (the output shows another monitor or none, a display is
-  // added or removed, or DXGI outputs are reordered). When false, the capturer
-  // keeps running across display changes.
+  // Result::ERROR_PERMANENT if the selected output shows another monitor or
+  // none after SelectSource(). The DirectX capturer also does that if another
+  // DXGI output takes the place of the selected one, and a fallback capturer
+  // may then take over. Adding or removing another display does not end the
+  // capture. When false, the capturer keeps running across display changes.
   bool stop_on_display_change() const { return stop_on_display_change_; }
   void set_stop_on_display_change(bool stop_on_display_change) {
     stop_on_display_change_ = stop_on_display_change;
